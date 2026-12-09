@@ -2,25 +2,146 @@ import java.util.*;
 
 public class Main {
 
-    // Classe que representa uma passiva individual com sua chance real
-    static class Passive {
-        String name;
-        double chance; // 0.0 a 1.0 (ex: 0.35 = 35%)
-        String effectDescription;
-        boolean requiresNight;
+    // ================= ENUMS DO AMBIENTE E POÇÕES =================
 
-        public Passive(String name, double chance, String effectDescription, boolean requiresNight) {
-            this.name = name;
-            this.chance = chance;
-            this.effectDescription = effectDescription;
-            this.requiresNight = requiresNight;
+    enum TimePeriod {
+        DAY("Dia"),
+        NIGHT("Noite");
+
+        final String label;
+        TimePeriod(String label) { this.label = label; }
+    }
+
+    enum CelestialEvent {
+        NONE("Nenhum"),
+        ECLIPSE("Eclipse Solar (+50% Luck, ativa passivas noturnas de dia)"),
+        AURORA("Aurora Boreal (+100% Luck, +25% chance de passivas)");
+
+        final String label;
+        CelestialEvent(String label) { this.label = label; }
+    }
+
+    enum Weather {
+        CLEAR("Clear (Limpo)"),
+        FOGGY("Foggy (Neblina - +10% Luck)"),
+        RAIN("Rain (Chuva - +20% Lurespeed)"),
+        STORM("Storm (Tempestade - +40% Luck, +30% Lurespeed)");
+
+        final String label;
+        Weather(String label) { this.label = label; }
+    }
+
+    enum Season {
+        SPRING("Spring (Primavera)"),
+        SUMMER("Summer (Verão)"),
+        AUTUMN("Autumn (Outono)"),
+        WINTER("Winter (Inverno)");
+
+        final String label;
+        Season(String label) { this.label = label; }
+    }
+
+    enum Potion {
+        NONE("Nenhuma"),
+        LURE("Poção de Lure (+50 Lurespeed)"),
+        LUCK("Poção de Luck (+75 Luck)"),
+        GLITCH("Poção Glitch (+35% chance de passivas e mutações)"),
+        ALL_SEASON("Poção All Season (Ignora restrição de estação e dá +25 em tudo)");
+
+        final String label;
+        Potion(String label) { this.label = label; }
+    }
+
+    // ================= ESTADO DO MUNDO =================
+
+    static class WorldState {
+        TimePeriod period;
+        CelestialEvent event;
+        Weather weather;
+        Season season;
+        Potion activePotion;
+
+        public WorldState(Random random, Season season, Potion activePotion) {
+            this.season = season;
+            this.activePotion = activePotion;
+
+            // 1. Sorteia Dia ou Noite (50% cada)
+            this.period = random.nextBoolean() ? TimePeriod.DAY : TimePeriod.NIGHT;
+
+            // 2. Sorteia Evento Celestial com chances aumentadas (Eclipse de dia, Aurora de noite)
+            double eventRoll = random.nextDouble();
+            if (this.period == TimePeriod.DAY) {
+                this.event = (eventRoll < 0.25) ? CelestialEvent.ECLIPSE : CelestialEvent.NONE; // 25% Eclipse
+            } else {
+                this.event = (eventRoll < 0.30) ? CelestialEvent.AURORA : CelestialEvent.NONE;  // 30% Aurora
+            }
+
+            // 3. Sorteia Clima (Storm com menor chance que os demais)
+            // Clear: 35% | Foggy: 28% | Rain: 27% | Storm: 10%
+            double weatherRoll = random.nextDouble();
+            if (weatherRoll < 0.35) {
+                this.weather = Weather.CLEAR;
+            } else if (weatherRoll < 0.63) {
+                this.weather = Weather.FOGGY;
+            } else if (weatherRoll < 0.90) {
+                this.weather = Weather.RAIN;
+            } else {
+                this.weather = Weather.STORM;
+            }
         }
 
-        public boolean tryActivate(Random random, boolean isNight) {
-            if (requiresNight && !isNight) {
+        public boolean isNightOrEclipse() {
+            return period == TimePeriod.NIGHT || event == CelestialEvent.ECLIPSE;
+        }
+
+        public void printEnvironment() {
+            System.out.println("=== Condições Atuais do Mundo ===");
+            System.out.println("  Período : " + period.label);
+            System.out.println("  Evento  : " + event.label);
+            System.out.println("  Clima   : " + weather.label);
+            System.out.println("  Estação : " + season.label);
+            System.out.println("  Poção   : " + activePotion.label + "\n");
+        }
+    }
+
+    // ================= PASSIVAS E VARAS =================
+
+    static class Passive {
+        String name;
+        double baseChance; // 0.0 a 1.0
+        String effectDescription;
+        boolean requiresNight;
+        Season requiredSeason; // null = qualquer estação
+
+        public Passive(String name, double baseChance, String effectDescription, boolean requiresNight, Season requiredSeason) {
+            this.name = name;
+            this.baseChance = baseChance;
+            this.effectDescription = effectDescription;
+            this.requiresNight = requiresNight;
+            this.requiredSeason = requiredSeason;
+        }
+
+        public double getEffectiveChance(WorldState world) {
+            double chance = baseChance;
+            if (world.event == CelestialEvent.AURORA) {
+                chance += 0.25; // Aurora aumenta em +25% a chance das passivas
+            }
+            if (world.activePotion == Potion.GLITCH) {
+                chance += 0.35; // Poção Glitch aumenta em +35% a chance das passivas
+            }
+            return Math.min(1.0, chance); // Limita a 100%
+        }
+
+        public boolean tryActivate(Random random, WorldState world) {
+            // Verifica requisito de noite (Eclipse também ativa passivas noturnas)
+            if (requiresNight && !world.isNightOrEclipse()) {
                 return false;
             }
-            return random.nextDouble() < chance;
+            // Verifica requisito de estação (Poção All Season libera qualquer estação)
+            if (requiredSeason != null && world.season != requiredSeason && world.activePotion != Potion.ALL_SEASON) {
+                return false;
+            }
+            return random.nextDouble() < getEffectiveChance(world);
         }
     }
 
@@ -32,7 +153,7 @@ public class Main {
         double minRes, maxRes;
         List<Passive> passives;
 
-        public GradeInfo(int id, String name, double minLure, double maxLure, 
+        public GradeInfo(int id, String name, double minLure, double maxLure,
                          double minLuck, double maxLuck, double minRes, double maxRes) {
             this.id = id;
             this.name = name;
@@ -45,97 +166,127 @@ public class Main {
             this.passives = new ArrayList<>();
         }
 
-        public GradeInfo addPassive(String name, double chance, String effectDescription, boolean requiresNight) {
-            this.passives.add(new Passive(name, chance, effectDescription, requiresNight));
+        public GradeInfo addPassive(String name, double chance, String effectDescription, boolean requiresNight, Season requiredSeason) {
+            this.passives.add(new Passive(name, chance, effectDescription, requiresNight, requiredSeason));
             return this;
         }
 
-        // Sobrecarga para manter compatibilidade com chamadas simples (assume dia por padrão)
-        public void generateStats(Random random) {
-            generateStats(random, false);
-        }
-
-        public void generateStats(Random random, boolean isNight) {
-            String lureStr;
-
-            // Se min e max de Lure forem iguais a -1, consideramos 'Infinito' (Caso do Castbound)
-            if (minLure == -1) {
-                lureStr = "Inf";
-            } else {
-                double lurespeed = minLure + (maxLure - minLure) * random.nextDouble();
-                lureStr = String.format("%.1f", lurespeed);
-            }
-
+        public void generateStats(Random random, WorldState world) {
+            boolean infiniteLure = (minLure == -1);
+            double lurespeed = infiniteLure ? -1 : minLure + (maxLure - minLure) * random.nextDouble();
             double luck = minLuck + (maxLuck - minLuck) * random.nextDouble();
             double resilience = minRes + (maxRes - minRes) * random.nextDouble();
+
+            // Aplica modificadores de Clima
+            if (world.weather == Weather.FOGGY) {
+                luck *= 1.10;
+            } else if (world.weather == Weather.RAIN && !infiniteLure) {
+                lurespeed *= 1.20;
+            } else if (world.weather == Weather.STORM) {
+                luck *= 1.40;
+                if (!infiniteLure) lurespeed *= 1.30;
+            }
+
+            // Aplica modificadores de Eventos Celestiais
+            if (world.event == CelestialEvent.ECLIPSE) {
+                luck *= 1.50;
+            } else if (world.event == CelestialEvent.AURORA) {
+                luck *= 2.00;
+            }
+
+            // Aplica modificadores de Poções
+            switch (world.activePotion) {
+                case LURE:
+                    if (!infiniteLure) lurespeed += 50.0;
+                    break;
+                case LUCK:
+                    luck += 75.0;
+                    break;
+                case ALL_SEASON:
+                    if (!infiniteLure) lurespeed += 25.0;
+                    luck += 25.0;
+                    resilience += 25.0;
+                    break;
+                default:
+                    break;
+            }
+
+            String lureStr = infiniteLure ? "Inf" : String.format("%.1f", lurespeed);
 
             System.out.printf("[%d] Grade: %s | Lurespeed = %s, Luck = %.1f, Resilience = %.1f%n",
                     id, name, lureStr, luck, resilience);
 
-            // Rola as chances reais de todas as passivas da vara
+            // Rola todas as passivas da vara
             List<Passive> activatedPassives = new ArrayList<>();
             for (Passive p : passives) {
-                if (p.tryActivate(random, isNight)) {
+                if (p.tryActivate(random, world)) {
                     activatedPassives.add(p);
                 }
             }
 
-            // Exibe quais passivas foram ativadas simultaneamente
             System.out.println("--- Passivas Ativadas (" + activatedPassives.size() + " de " + passives.size() + ") ---");
             if (activatedPassives.isEmpty()) {
                 System.out.println("  Nenhuma passiva ativou nesta tentativa.");
             } else {
                 for (Passive p : activatedPassives) {
-                    System.out.printf("  [ATIVO] %s (Chance: %.0f%%) -> %s%n",
-                            p.name, p.chance * 100, p.effectDescription);
+                    double realChance = p.getEffectiveChance(world) * 100;
+                    System.out.printf("  [ATIVO] %s (Chance efetiva: %.0f%%) -> %s%n",
+                            p.name, realChance, p.effectDescription);
                 }
             }
             System.out.println();
         }
     }
 
+    // ================= MÉTODO PRINCIPAL =================
+
     public static void main(String[] args) {
 
-        // Tabela de Configuração usando as Chaves Primitivas (IDs) + Passivas
         Map<Integer, GradeInfo> grades = new HashMap<>();
 
+        // 1. Castbound
         grades.put(1, new GradeInfo(1, "Castbound", -1, -1, 390.0, 390.0, 37.2, 37.2)
-                .addPassive("Fisgada Instantânea", 1.00, "O peixe morde a isca imediatamente.", false)
-                .addPassive("Peso Colossal", 0.30, "Dobra o peso final do peixe capturado (2x Kg).", false)
-                .addPassive("Eco do Abismo", 0.15, "Chance de pescar um baú de tesouro junto com o peixe.", false));
+                .addPassive("Fisgada Instantânea", 1.00, "O peixe morde a isca imediatamente.", false, null)
+                .addPassive("Peso Colossal", 0.30, "Dobra o peso final do peixe capturado (2x Kg).", false, null)
+                .addPassive("Eco do Abismo", 0.20, "Chance de pescar um baú de tesouro (Bônus no Verão).", false, Season.SUMMER));
 
+        // 2. Requiem
         grades.put(2, new GradeInfo(2, "Requiem", 80.0, 90.0, 125.0, 175.0, 20.0, 40.0)
-                .addPassive("Mutação Requiem", 0.25, "Aplica mutação espectral (3.5x valor de venda).", false)
-                .addPassive("Sinfonia das Almas", 0.40, "+25% de velocidade de progresso na barra.", false)
-                .addPassive("Colheita Dupla", 0.10, "Clona o peixe capturado no inventário.", false));
+                .addPassive("Mutação Requiem", 0.25, "Aplica mutação espectral (3.5x valor de venda).", false, null)
+                .addPassive("Sinfonia das Almas", 0.40, "+25% de velocidade de progresso na barra.", false, null)
+                .addPassive("Colheita de Outono", 0.35, "Clona o peixe capturado no inventário (Exclusivo Outono/All Season).", false, Season.AUTUMN));
 
+        // 3. Noctural
         grades.put(3, new GradeInfo(3, "Noctural", 90.0, 120.0, 180.0, 190.0, 25.0, 50.0)
-                .addPassive("Bênção da Lua", 0.80, "+50% de Sorte extra durante a noite.", true)
-                .addPassive("Mutação Lunar", 0.35, "Aplica mutação Lunar (2.5x valor) sob o luar.", true)
-                .addPassive("Visão Noturna", 0.50, "Reduz a resistência de peixes noturnos em 30%.", false));
+                .addPassive("Bênção da Lua", 0.80, "+50% de Sorte extra durante a noite ou Eclipse.", true, null)
+                .addPassive("Mutação Lunar", 0.35, "Aplica mutação Lunar (2.5x valor) sob o luar.", true, null)
+                .addPassive("Frio Glacial", 0.45, "Reduz a resistência de peixes em 30% (Exclusivo Inverno/All Season).", false, Season.WINTER));
 
+        // 4. Tryhard
         grades.put(4, new GradeInfo(4, "Tryhard", 10.0, 35.0, 55.0, 60.0, 1.0, 10.0)
-                .addPassive("Foco Absoluto", 0.45, "+150% de XP bônus na captura.", false)
-                .addPassive("Mãos Firmes", 0.30, "Aumenta a barra de controle em 20%.", false)
-                .addPassive("Mutação Dourada", 0.12, "Transforma o peixe em Ouro puro (4x valor).", false));
+                .addPassive("Foco Absoluto", 0.45, "+150% de XP bônus na captura.", false, null)
+                .addPassive("Mãos Firmes", 0.30, "Aumenta a barra de controle em 20%.", false, null)
+                .addPassive("Mutação Dourada", 0.15, "Transforma o peixe em Ouro puro (4x valor).", false, null));
 
+        // 5. Godbreaker
         grades.put(5, new GradeInfo(5, "Godbreaker", 225.0, 300.0, 256.0, 300.0, 45.0, 60.0)
-                .addPassive("Quebra-Deuses", 0.60, "Ignora 50% da resistência de peixes Míticos/Exóticos.", false)
-                .addPassive("Mutação Celestial", 0.35, "Aplica mutação Celestial (5x valor de venda).", false)
-                .addPassive("Ira Divina", 0.20, "Preenche 40% da barra de progresso instantaneamente.", false));
+                .addPassive("Quebra-Deuses", 0.60, "Ignora 50% da resistência de peixes Míticos/Exóticos.", false, null)
+                .addPassive("Mutação Celestial", 0.35, "Aplica mutação Celestial (5x valor de venda).", false, null)
+                .addPassive("Despertar da Primavera", 0.40, "Preenche 40% da barra instantaneamente (Exclusivo Primavera/All Season).", false, Season.SPRING));
 
         Random random = new Random();
 
-        // Escolha a Chave Primitiva (ID) do Grade desejado (ex: 1 para Castbound, 2 para Requiem, etc.)
-        int selectedKey = 2;
-        boolean isNight = true; // Altere entre true (Noite) e false (Dia)
+        // Configurações da simulação (altere para testar combinações)
+        int selectedKey = 3;                      // 1: Castbound | 2: Requiem | 3: Noctural | 4: Tryhard | 5: Godbreaker
+        Season currentSeason = Season.SUMMER;     // SPRING, SUMMER, AUTUMN, WINTER
+        Potion activePotion = Potion.ALL_SEASON;  // NONE, LURE, LUCK, GLITCH, ALL_SEASON
 
-        System.out.println("--- Gerador de Status Por Chave ---");
-        System.out.println("Período: " + (isNight ? "Noite" : "Dia") + "\n");
+        // Gera o estado do mundo (Dia/Noite, Eclipse/Aurora, Clima)
+        WorldState world = new WorldState(random, currentSeason, activePotion);
+        world.printEnvironment();
 
         if (grades.containsKey(selectedKey)) {
-            GradeInfo selectedGrade = grades.get(selectedKey);
-            selectedGrade.generateStats(random, isNight);
+            grades.get(selectedKey).generateStats(random, world);
         } else {
             System.out.println("Erro: Chave de Grade (" + selectedKey + ") não é válida!");
         }
