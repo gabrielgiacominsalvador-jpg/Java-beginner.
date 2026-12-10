@@ -14,18 +14,18 @@ public class Main {
 
     enum CelestialEvent {
         NONE("Nenhum"),
-        ECLIPSE("Eclipse Solar (+50% Luck, ativa passivas noturnas de dia)"),
-        AURORA("Aurora Boreal (+100% Luck, +25% chance de passivas)");
+        ECLIPSE("Eclipse Solar (+10% Luck, ativa passivas noturnas de dia)"),
+        AURORA("Aurora Boreal (+7x Luck, +19% chance de passivas)");
 
         final String label;
         CelestialEvent(String label) { this.label = label; }
     }
 
     enum Weather {
-        CLEAR("Clear (Limpo)"),
-        FOGGY("Foggy (Neblina - +10% Luck)"),
-        RAIN("Rain (Chuva - +20% Lurespeed)"),
-        STORM("Storm (Tempestade - +40% Luck, +30% Lurespeed)");
+        CLEAR("Clear (Limpo - Luck Base)"),
+        FOGGY("Foggy (Neblina - +10% Luck - -20% Vison)"),
+        RAIN("Rain (Chuva - +20% Lurespeed - +Global Sound - +15% Resilience)"),
+        STORM("Storm (Tempestade - +40% Luck, 15% Lurespeed - -20 Resilience)");
 
         final String label;
         Weather(String label) { this.label = label; }
@@ -44,9 +44,9 @@ public class Main {
     enum Potion {
         NONE("Nenhuma"),
         LURE("Poção de Lure (+50 Lurespeed)"),
-        LUCK("Poção de Luck (+75 Luck)"),
-        GLITCH("Poção Glitch (+35% chance de passivas e mutações)"),
-        ALL_SEASON("Poção All Season (Ignora restrição de estação e dá +25 em tudo)");
+        LUCK("Poção de Luck (+100 Luck)"),
+        GLITCH("Poção Glitch (+50% chance de duplicação e mutação 0x)"),
+        ALL_SEASON("Poção All Season (Ignora restrição de estação e dá +25 em Lure)");
 
         final String label;
         Potion(String label) { this.label = label; }
@@ -71,9 +71,9 @@ public class Main {
             // 2. Sorteia Evento Celestial com chances aumentadas (Eclipse de dia, Aurora de noite)
             double eventRoll = random.nextDouble();
             if (this.period == TimePeriod.DAY) {
-                this.event = (eventRoll < 0.25) ? CelestialEvent.ECLIPSE : CelestialEvent.NONE; // 25% Eclipse
+                this.event = (eventRoll < 0.27) ? CelestialEvent.ECLIPSE : CelestialEvent.NONE; // 27% Eclipse
             } else {
-                this.event = (eventRoll < 0.30) ? CelestialEvent.AURORA : CelestialEvent.NONE;  // 30% Aurora
+                this.event = (eventRoll < 0.19) ? CelestialEvent.AURORA : CelestialEvent.NONE;  // 19% Aurora
             }
 
             // 3. Sorteia Clima (Storm com menor chance que os demais)
@@ -124,10 +124,10 @@ public class Main {
         public double getEffectiveChance(WorldState world) {
             double chance = baseChance;
             if (world.event == CelestialEvent.AURORA) {
-                chance += 0.25; // Aurora aumenta em +25% a chance das passivas
+                chance += 0.25; // Aurora aumenta em +19% a chance das passivas
             }
             if (world.activePotion == Potion.GLITCH) {
-                chance += 0.35; // Poção Glitch aumenta em +35% a chance das passivas
+                chance += 0.50; // Poção Glitch aumenta em +50% a chance de duplicação e mutação 0x
             }
             return Math.min(1.0, chance); // Limita a 100%
         }
