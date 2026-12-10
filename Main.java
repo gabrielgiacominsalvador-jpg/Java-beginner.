@@ -15,7 +15,7 @@ public class Main {
     enum CelestialEvent {
         NONE("Nenhum"),
         ECLIPSE("Eclipse Solar (+10% Luck, ativa passivas noturnas de dia)"),
-        AURORA("Aurora Boreal (+7x Luck, +19% chance de passivas)");
+        AURORA("Aurora Boreal (7x Luck, +19% chance de passivas)");
 
         final String label;
         CelestialEvent(String label) { this.label = label; }
@@ -23,9 +23,9 @@ public class Main {
 
     enum Weather {
         CLEAR("Clear (Limpo - Luck Base)"),
-        FOGGY("Foggy (Neblina - +10% Luck - -20% Vison)"),
-        RAIN("Rain (Chuva - +20% Lurespeed - +Global Sound - +15% Resilience)"),
-        STORM("Storm (Tempestade - +40% Luck, 15% Lurespeed - -20 Resilience)");
+        FOGGY("Foggy (Neblina - +10% Luck, -20% Vision)"),
+        RAIN("Rain (Chuva - +20% Lurespeed, +Global Sound, +15% Resilience)"),
+        STORM("Storm (Tempestade - +40% Luck, +15% Lurespeed, -20 Resilience)");
 
         final String label;
         Weather(String label) { this.label = label; }
@@ -68,12 +68,12 @@ public class Main {
             // 1. Sorteia Dia ou Noite (50% cada)
             this.period = random.nextBoolean() ? TimePeriod.DAY : TimePeriod.NIGHT;
 
-            // 2. Sorteia Evento Celestial com chances aumentadas (Eclipse de dia, Aurora de noite)
+            // 2. Sorteia Evento Celestial (27% Eclipse de dia, 19% Aurora de noite)
             double eventRoll = random.nextDouble();
             if (this.period == TimePeriod.DAY) {
-                this.event = (eventRoll < 0.27) ? CelestialEvent.ECLIPSE : CelestialEvent.NONE; // 27% Eclipse
+                this.event = (eventRoll < 0.27) ? CelestialEvent.ECLIPSE : CelestialEvent.NONE;
             } else {
-                this.event = (eventRoll < 0.19) ? CelestialEvent.AURORA : CelestialEvent.NONE;  // 19% Aurora
+                this.event = (eventRoll < 0.19) ? CelestialEvent.AURORA : CelestialEvent.NONE;
             }
 
             // 3. Sorteia Clima (Storm com menor chance que os demais)
@@ -124,20 +124,18 @@ public class Main {
         public double getEffectiveChance(WorldState world) {
             double chance = baseChance;
             if (world.event == CelestialEvent.AURORA) {
-                chance += 0.25; // Aurora aumenta em +19% a chance das passivas
+                chance += 0.19; // Sincronizado com +19% da Aurora Boreal
             }
             if (world.activePotion == Potion.GLITCH) {
-                chance += 0.50; // Poção Glitch aumenta em +50% a chance de duplicação e mutação 0x
+                chance += 0.50; // Sincronizado com +50% da Poção Glitch
             }
             return Math.min(1.0, chance); // Limita a 100%
         }
 
         public boolean tryActivate(Random random, WorldState world) {
-            // Verifica requisito de noite (Eclipse também ativa passivas noturnas)
             if (requiresNight && !world.isNightOrEclipse()) {
                 return false;
             }
-            // Verifica requisito de estação (Poção All Season libera qualquer estação ignorando a atual)
             if (requiredSeason != null && world.season != requiredSeason && world.activePotion != Potion.ALL_SEASON) {
                 return false;
             }
@@ -177,35 +175,41 @@ public class Main {
             double luck = minLuck + (maxLuck - minLuck) * random.nextDouble();
             double resilience = minRes + (maxRes - minRes) * random.nextDouble();
 
-            // Aplica modificadores de Clima
-            if (world.weather == Weather.FOGGY) {
-                luck *= 1.10;
-            } else if (world.weather == Weather.RAIN && !infiniteLure) {
-                lurespeed *= 1.20;
-            } else if (world.weather == Weather.STORM) {
-                luck *= 1.40;
-                if (!infiniteLure) lurespeed *= 1.30;
+            // Aplica modificadores de Clima (sincronizado com o enum Weather)
+            switch (world.weather) {
+                case FOGGY:
+                    luck *= 1.10;
+                    break;
+                case RAIN:
+                    if (!infiniteLure) lurespeed *= 1.20;
+                    resilience *= 1.15;
+                    break;
+                case STORM:
+                    luck *= 1.40;
+                    if (!infiniteLure) lurespeed *= 1.15;
+                    resilience -= 20.0;
+                    break;
+                default:
+                    break;
             }
 
-            // Aplica modificadores de Eventos Celestiais
+            // Aplica modificadores de Eventos Celestiais (sincronizado com CelestialEvent)
             if (world.event == CelestialEvent.ECLIPSE) {
-                luck *= 1.50;
+                luck *= 1.10; // +10% Luck
             } else if (world.event == CelestialEvent.AURORA) {
-                luck *= 2.00;
+                luck *= 7.00; // 7x Luck
             }
 
-            // Aplica modificadores de Poções
+            // Aplica modificadores de Poções (sincronizado com Potion)
             switch (world.activePotion) {
                 case LURE:
                     if (!infiniteLure) lurespeed += 50.0;
                     break;
                 case LUCK:
-                    luck += 75.0;
+                    luck += 100.0;
                     break;
                 case ALL_SEASON:
                     if (!infiniteLure) lurespeed += 25.0;
-                    luck += 25.0;
-                    resilience += 25.0;
                     break;
                 default:
                     break;
@@ -246,33 +250,33 @@ public class Main {
 
         // 1. Castbound
         grades.put(1, new GradeInfo(1, "Castbound", -1, -1, 390.0, 390.0, 37.2, 37.2)
-                .addPassive("Lure inf", 1.00, "O peixe morde a isca imediatamente.", false, null)
+                .addPassive("Lure Inf", 1.00, "O peixe morde a isca imediatamente.", false, null)
                 .addPassive("Stardust", 0.30, "Dobra o peso final do peixe capturado (2x Kg).", false, null)
-                .addPassive("The End?", 0.20, "Sempre corta o peixe enquanto dentro da barra (Bônus imenso durante Maestry).", false, Season.SUMMER));
+                .addPassive("The End?", 0.20, "Sempre corta o peixe enquanto dentro da barra (Bônus imenso durante Mastery).", false, Season.SUMMER));
 
         // 2. Requiem
         grades.put(2, new GradeInfo(2, "Requiem", 80.0, 90.0, 125.0, 175.0, 20.0, 40.0)
                 .addPassive("Mutation Requiem", 0.25, "Aplica mutação espectral (9.3x valor de venda).", false, null)
-                .addPassive("Soul's Cused", 0.40, "+25% de velocidade de progresso na barra.", false, null)
-                .addPassive("Haverst Satunm", 0.35, "Clona o peixe capturado no inventário (Exclusivo Outono/All Season).", false, Season.AUTUMN));
+                .addPassive("Soul's Cursed", 0.40, "+25% de velocidade de progresso na barra.", false, null)
+                .addPassive("Harvest Saturn", 0.35, "Clona o peixe capturado no inventário (Exclusivo Outono/All Season).", false, Season.AUTUMN));
 
         // 3. Noctural
         grades.put(3, new GradeInfo(3, "Noctural", 90.0, 120.0, 180.0, 190.0, 25.0, 50.0)
                 .addPassive("Luar", 0.80, "+50% de Sorte extra durante a noite ou Eclipse.", true, null)
                 .addPassive("Mutation Lunar", 0.35, "Aplica mutação Lunar (3.1x valor) sob o luar.", true, null)
-                .addPassive("Chryogenic", 0.45, "Reduz a resistência de peixes em 30% (Exclusivo Inverno/All Season).", false, Season.WINTER));
+                .addPassive("Cryogenic", 0.45, "Reduz a resistência de peixes em 30% (Exclusivo Inverno/All Season).", false, Season.WINTER));
 
         // 4. Tryhard
         grades.put(4, new GradeInfo(4, "Tryhard", 10.0, 35.0, 55.0, 60.0, 1.0, 10.0)
                 .addPassive("Conqueror", 0.45, "+150% de XP bônus na captura.", false, null)
-                .addPassive("Insane", 0.30, "Todos os peixes se movem ridiculamente rapido (+314% de progress Speed).", false, null)
+                .addPassive("Insane", 0.30, "Todos os peixes se movem ridiculamente rápido (+314% de Progress Speed).", false, null)
                 .addPassive("Mutation TryHard", 0.15, "Transforma o peixe em uma mutação (10x valor).", false, null));
 
         // 5. Godbreaker
         grades.put(5, new GradeInfo(5, "Godbreaker", 225.0, 300.0, 256.0, 300.0, 45.0, 60.0)
-                .addPassive("Meteor Track", 0.60, "Garante um Perfect Catch com 90% de Progress Speed ( começa em 5% e aumenta em %5 até ocorrer e então reseta).", false, null)
+                .addPassive("Meteor Track", 0.60, "Garante um Perfect Catch com 90% de Progress Speed (começa em 5% e aumenta em 5% até ocorrer e então reseta).", false, null)
                 .addPassive("Mutation Olympian", 0.35, "Aplica mutação Olympian (10x valor de venda).", false, null)
-                .addPassive("Star Cry", 0.40, "Aplica a vara o control de -15.980635 instantaneamente (Pode-lhe entregar de 1 até 5 peixes Extras).", false, Season.SPRING));
+                .addPassive("Star Cry", 0.40, "Aplica à vara o control de -15.980635 instantaneamente (Pode entregar de 1 até 5 peixes extras).", false, Season.SPRING));
 
         Random random = new Random();
 
@@ -340,4 +344,4 @@ public class Main {
     else {
         System.out.println("The grade you entered is not valid!");
     }
-}
+} */
