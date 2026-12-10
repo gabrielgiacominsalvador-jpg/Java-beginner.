@@ -137,7 +137,7 @@ public class Main {
             if (requiresNight && !world.isNightOrEclipse()) {
                 return false;
             }
-            // Verifica requisito de estação (Poção All Season libera qualquer estação)
+            // Verifica requisito de estação (Poção All Season libera qualquer estação ignorando a atual)
             if (requiredSeason != null && world.season != requiredSeason && world.activePotion != Potion.ALL_SEASON) {
                 return false;
             }
@@ -246,33 +246,33 @@ public class Main {
 
         // 1. Castbound
         grades.put(1, new GradeInfo(1, "Castbound", -1, -1, 390.0, 390.0, 37.2, 37.2)
-                .addPassive("Fisgada Instantânea", 1.00, "O peixe morde a isca imediatamente.", false, null)
-                .addPassive("Peso Colossal", 0.30, "Dobra o peso final do peixe capturado (2x Kg).", false, null)
-                .addPassive("Eco do Abismo", 0.20, "Chance de pescar um baú de tesouro (Bônus no Verão).", false, Season.SUMMER));
+                .addPassive("Lure inf", 1.00, "O peixe morde a isca imediatamente.", false, null)
+                .addPassive("Stardust", 0.30, "Dobra o peso final do peixe capturado (2x Kg).", false, null)
+                .addPassive("The End?", 0.20, "Sempre corta o peixe enquanto dentro da barra (Bônus imenso durante Maestry).", false, Season.SUMMER));
 
         // 2. Requiem
         grades.put(2, new GradeInfo(2, "Requiem", 80.0, 90.0, 125.0, 175.0, 20.0, 40.0)
-                .addPassive("Mutação Requiem", 0.25, "Aplica mutação espectral (3.5x valor de venda).", false, null)
-                .addPassive("Sinfonia das Almas", 0.40, "+25% de velocidade de progresso na barra.", false, null)
-                .addPassive("Colheita de Outono", 0.35, "Clona o peixe capturado no inventário (Exclusivo Outono/All Season).", false, Season.AUTUMN));
+                .addPassive("Mutation Requiem", 0.25, "Aplica mutação espectral (9.3x valor de venda).", false, null)
+                .addPassive("Soul's Cused", 0.40, "+25% de velocidade de progresso na barra.", false, null)
+                .addPassive("Haverst Satunm", 0.35, "Clona o peixe capturado no inventário (Exclusivo Outono/All Season).", false, Season.AUTUMN));
 
         // 3. Noctural
         grades.put(3, new GradeInfo(3, "Noctural", 90.0, 120.0, 180.0, 190.0, 25.0, 50.0)
-                .addPassive("Bênção da Lua", 0.80, "+50% de Sorte extra durante a noite ou Eclipse.", true, null)
-                .addPassive("Mutação Lunar", 0.35, "Aplica mutação Lunar (2.5x valor) sob o luar.", true, null)
-                .addPassive("Frio Glacial", 0.45, "Reduz a resistência de peixes em 30% (Exclusivo Inverno/All Season).", false, Season.WINTER));
+                .addPassive("Luar", 0.80, "+50% de Sorte extra durante a noite ou Eclipse.", true, null)
+                .addPassive("Mutation Lunar", 0.35, "Aplica mutação Lunar (3.1x valor) sob o luar.", true, null)
+                .addPassive("Chryogenic", 0.45, "Reduz a resistência de peixes em 30% (Exclusivo Inverno/All Season).", false, Season.WINTER));
 
         // 4. Tryhard
         grades.put(4, new GradeInfo(4, "Tryhard", 10.0, 35.0, 55.0, 60.0, 1.0, 10.0)
-                .addPassive("Foco Absoluto", 0.45, "+150% de XP bônus na captura.", false, null)
-                .addPassive("Mãos Firmes", 0.30, "Aumenta a barra de controle em 20%.", false, null)
-                .addPassive("Mutação Dourada", 0.15, "Transforma o peixe em Ouro puro (4x valor).", false, null));
+                .addPassive("Conqueror", 0.45, "+150% de XP bônus na captura.", false, null)
+                .addPassive("Insane", 0.30, "Todos os peixes se movem ridiculamente rapido (+314% de progress Speed).", false, null)
+                .addPassive("Mutation TryHard", 0.15, "Transforma o peixe em uma mutação (10x valor).", false, null));
 
         // 5. Godbreaker
         grades.put(5, new GradeInfo(5, "Godbreaker", 225.0, 300.0, 256.0, 300.0, 45.0, 60.0)
-                .addPassive("Quebra-Deuses", 0.60, "Ignora 50% da resistência de peixes Míticos/Exóticos.", false, null)
-                .addPassive("Mutação Celestial", 0.35, "Aplica mutação Celestial (5x valor de venda).", false, null)
-                .addPassive("Despertar da Primavera", 0.40, "Preenche 40% da barra instantaneamente (Exclusivo Primavera/All Season).", false, Season.SPRING));
+                .addPassive("Meteor Track", 0.60, "Garante um Perfect Catch com 90% de Progress Speed ( começa em 5% e aumenta em %5 até ocorrer e então reseta).", false, null)
+                .addPassive("Mutation Olympian", 0.35, "Aplica mutação Olympian (10x valor de venda).", false, null)
+                .addPassive("Star Cry", 0.40, "Aplica a vara o control de -15.980635 instantaneamente (Pode-lhe entregar de 1 até 5 peixes Extras).", false, Season.SPRING));
 
         Random random = new Random();
 
@@ -340,4 +340,4 @@ public class Main {
     else {
         System.out.println("The grade you entered is not valid!");
     }
-} */
+}
